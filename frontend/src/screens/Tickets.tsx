@@ -106,6 +106,9 @@ const CATEGORIES = [
   "Concierge", "Complaint", "Other",
 ]
 
+/** Service Ticket.subject is a Data field: 140 characters */
+const SUBJECT_MAX = 140
+
 const prioTone: Record<string, "zinc" | "sky" | "amber" | "rose"> = {
   Low: "zinc",
   Medium: "sky",
@@ -362,6 +365,7 @@ export default function Tickets() {
   const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [createError, setCreateError] = useState<string | null>(null)
   const [rooms, setRooms] = useState<string[]>([])
   const [form, setForm] = useState({
     subject: "", category: "Housekeeping", priority: "Medium",
@@ -423,9 +427,14 @@ export default function Tickets() {
     }
   }
 
+  function showCreate(open: boolean) {
+    setCreateError(null)
+    setCreating(open)
+  }
+
   async function create() {
     setBusy("new")
-    setError(null)
+    setCreateError(null)
     try {
       await call("kamra.api.create_ticket", {
         property: getCurrentProperty(),
@@ -439,7 +448,7 @@ export default function Tickets() {
       setForm({ subject: "", category: "Housekeeping", priority: "Medium", rooms: [], description: "" })
       load()
     } catch (e) {
-      setError(serverError(e))
+      setCreateError(serverError(e))
     } finally {
       setBusy(null)
     }
@@ -454,7 +463,7 @@ export default function Tickets() {
             {t("Guest requests with deadlines by priority - set them in Settings → Operations")}
           </p>
         </div>
-        <Button onClick={() => setCreating(true)}>
+        <Button onClick={() => showCreate(true)}>
           <Plus className="size-4" aria-hidden />
           {t("New ticket")}
         </Button>
@@ -486,19 +495,20 @@ export default function Tickets() {
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <input
             className={cn(inputCls, "w-56")}
+            aria-label={t("Search subject, room, guest, id")}
             placeholder={t("Search subject, room, guest, id")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <select className={cn(inputCls, "w-40")} value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select aria-label={t("Category")} className={cn(inputCls, "w-40")} value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">{t("All categories")}</option>
             {CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}
           </select>
-          <select className={cn(inputCls, "w-36")} value={priority} onChange={(e) => setPriority(e.target.value)}>
+          <select aria-label={t("Priority")} className={cn(inputCls, "w-36")} value={priority} onChange={(e) => setPriority(e.target.value)}>
             <option value="">{t("Any priority")}</option>
             {["Low", "Medium", "High", "Urgent"].map((p) => <option key={p} value={p}>{t(p)}</option>)}
           </select>
-          <select className={cn(inputCls, "w-48")} value={older} onChange={(e) => setOlder(Number(e.target.value))}>
+          <select aria-label={t("Age")} className={cn(inputCls, "w-48")} value={older} onChange={(e) => setOlder(Number(e.target.value))}>
             <option value={0}>{t("Any age")}</option>
             <option value={1}>{t("Open for over 1 day")}</option>
             <option value={3}>{t("Open for over 3 days")}</option>
@@ -576,10 +586,10 @@ export default function Tickets() {
         <Sheet
           title={t("New ticket")}
           description={t("Guest request - SLA starts from priority at creation")}
-          onClose={() => setCreating(false)}
+          onClose={() => showCreate(false)}
           footer={
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setCreating(false)}>
+              <Button variant="outline" onClick={() => showCreate(false)}>
                 {t("Cancel")}
               </Button>
               <Button
@@ -592,6 +602,11 @@ export default function Tickets() {
           }
         >
           <div className="space-y-4">
+            {createError && (
+              <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                {translate(createError)}
+              </div>
+            )}
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-zinc-600">
                 {t("Subject")}
@@ -599,6 +614,7 @@ export default function Tickets() {
               <input
                 className={inputCls}
                 placeholder={t("What does the guest need?")}
+                maxLength={SUBJECT_MAX}
                 value={form.subject}
                 onChange={(e) => setForm({ ...form, subject: e.target.value })}
                 autoFocus
